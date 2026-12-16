@@ -13,7 +13,8 @@ const attempts = new Map<string, number[]>();
 export async function handler(r: Request) {
   const url = new URL(r.url),
     route = url.pathname.split("/").pop(),
-    origin = env.APP_ORIGIN || url.origin;
+    origin = env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || url.origin;
+  const ownerOnly = !!env.BG_OWNER_KEY;
   const cookie = (key: string) =>
     r.headers
       .get("cookie")
@@ -45,11 +46,19 @@ export async function handler(r: Request) {
   }
   try {
     if (r.method === "GET") {
+      if (route === "health") {
+        await tx((q) => q("select 1 from accounts limit 1"));
+        return Response.json(
+          { ok: true },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
       if (route === "session")
         return Response.json(
           {
             active: !!session && !!(await tx((q) => owner(q, session))),
-            google: !!(env.GOOGLE_ID && env.GOOGLE_SECRET),
+            ownerOnly,
+            google: !ownerOnly && !!(env.GOOGLE_ID && env.GOOGLE_SECRET),
           },
           { headers: { "Cache-Control": "no-store" } },
         );
@@ -110,7 +119,7 @@ export async function handler(r: Request) {
         );
         return redirect("/auth?verified=" + (u ? "yes" : "no"));
       }
-      if (route === "google" && env.GOOGLE_ID) {
+      if (route === "google" && !ownerOnly && env.GOOGLE_ID) {
         const state = secret();
         return redirect(
           "https://accounts.google.com/o/oauth2/v2/auth?" +
@@ -142,6 +151,25 @@ export async function handler(r: Request) {
       );
     }
     const p = await r.json();
+    if (ownerOnly) {
+      if (
+        route !== "login" ||
+        env.BG_OWNER_KEY!.length < 24 ||
+        typeof p.password !== "string" ||
+        p.password.length > 256 ||
+        !timingSafeEqual(
+          Buffer.from(hash(p.password)),
+          Buffer.from(hash(env.BG_OWNER_KEY!)),
+        )
+      )
+        return error("Invalid owner key", 403);
+      const [account] = await tx((q) =>
+        q(
+          "insert into accounts(email,verified) values('render-owner',true) on conflict(email) do update set verified=true returning id",
+        ),
+      );
+      return login(account.id);
+    }
     if (
       route === "oauth" &&
       env.GOOGLE_ID &&
@@ -202,14 +230,12 @@ export async function handler(r: Request) {
       if (rows.length) {
         if (local) console.info("Local confirmation", link);
         else
-          await nodemailer
-            .createTransport(env.SMTP_URL!)
-            .sendMail({
-              from: env.MAIL_FROM,
-              to: email,
-              subject: "Confirm your BikeGuard account",
-              text: "Confirm your email within 24 hours at " + link,
-            });
+          await nodemailer.createTransport(env.SMTP_URL!).sendMail({
+            from: env.MAIL_FROM,
+            to: email,
+            subject: "Confirm your BikeGuard account",
+            text: "Confirm your email within 24 hours at " + link,
+          });
       }
       return Response.json({ ok: true });
     }

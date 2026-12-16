@@ -9,6 +9,7 @@ export const Route = createFileRoute("/auth")({
 function Auth() {
   const [signup, mode] = useState(false),
     [busy, wait] = useState(false),
+    [ownerOnly, setOwnerOnly] = useState<boolean | null>(null),
     [google, enable] = useState(false);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
@@ -25,6 +26,7 @@ function Auth() {
       request("session")
         .then((s) => {
           enable(s.google);
+          setOwnerOnly(!!s.ownerOnly);
           if (s.active) location.replace("/app");
         })
         .catch(() => toast.error("Unable to connect"));
@@ -34,58 +36,82 @@ function Auth() {
       <article className="auth">
         <Brand />
         <h1>{signup ? "Create account" : "Sign in"}</h1>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            wait(true);
-            try {
-              await request(
-                signup ? "signup" : "login",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-              if (signup) {
-                toast.success("Check your email to confirm your account");
-                mode(false);
-              } else location.replace("/app");
-            } catch (e) {
-              toast.error((e as Error).message);
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <label>
-            Email
-            <input type="email" required name="email" autoComplete="email" />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              name="password"
-              minLength={6}
-              autoComplete={signup ? "new-password" : "current-password"}
-            />
-          </label>
-          <button className="primary" disabled={busy}>
-            {signup ? "Sign up" : "Sign in"}
-          </button>
-        </form>
-        <button
-          onClick={() =>
-            google
-              ? location.assign("/api/google")
-              : toast.info(
-                  "Google sign-in requires OAuth credentials on the server.",
-                )
-          }
-        >
-          Continue with Google
-        </button>
-        <button className="plain" onClick={() => mode(!signup)}>
-          {signup ? "Already registered? Sign in" : "New to BikeGuard? Sign up"}
-        </button>
+        {ownerOnly === null ? (
+          <p>Connecting…</p>
+        ) : (
+          <>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                wait(true);
+                try {
+                  await request(
+                    signup ? "signup" : "login",
+                    Object.fromEntries(new FormData(e.currentTarget)),
+                  );
+                  if (signup) {
+                    toast.success("Check your email to confirm your account");
+                    mode(false);
+                  } else location.replace("/app");
+                } catch (e) {
+                  toast.error((e as Error).message);
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              {ownerOnly ? (
+                <p>
+                  Use the BG_OWNER_KEY from your Render service’s Environment
+                  tab.
+                </p>
+              ) : (
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    required
+                    name="email"
+                    autoComplete="email"
+                  />
+                </label>
+              )}
+              <label>
+                {ownerOnly ? "Owner key" : "Password"}
+                <input
+                  type="password"
+                  required
+                  name="password"
+                  minLength={6}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                {signup ? "Sign up" : "Sign in"}
+              </button>
+            </form>
+            {!ownerOnly && (
+              <>
+                <button
+                  onClick={() =>
+                    google
+                      ? location.assign("/api/google")
+                      : toast.info(
+                          "Google sign-in requires OAuth credentials on the server.",
+                        )
+                  }
+                >
+                  Continue with Google
+                </button>
+                <button className="plain" onClick={() => mode(!signup)}>
+                  {signup
+                    ? "Already registered? Sign in"
+                    : "New to BikeGuard? Sign up"}
+                </button>
+              </>
+            )}
+          </>
+        )}
       </article>
     </div>
   );
