@@ -1,4 +1,5 @@
 import { secret, tx, hash, owner, listen } from "./db.server";
+import { provision, rider } from "./pair.server";
 import { consoleAPI } from "./console.server";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -12,7 +13,7 @@ const derive = async (password: string, salt: string) =>
 const attempts = new Map<string, number[]>();
 export async function handler(r: Request) {
   const url = new URL(r.url),
-    route = url.pathname.split("/").pop(),
+    route = url.pathname.split("/").pop() || "",
     origin = env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || url.origin;
   const ownerOnly = !!env.BG_OWNER_KEY;
   const cookie = (key: string) =>
@@ -151,6 +152,9 @@ export async function handler(r: Request) {
       );
     }
     const p = await r.json();
+    if (route === "provision") return await provision(session, p);
+    if (["claim", "rider-claim", "rider-login"].includes(route))
+      return await rider(route, session, p, (key) => set("bg", key, 1209600));
     if (ownerOnly) {
       if (
         route !== "login" ||

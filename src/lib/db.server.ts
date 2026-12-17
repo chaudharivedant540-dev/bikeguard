@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import pairing from "./pair.sql?raw";
 import sql from "./init.sql?raw";
 import { createHash, randomBytes } from "node:crypto";
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -76,6 +77,7 @@ async function open() {
         if (Number(result.rows[0].n) !== 6)
           throw Error("Use a fresh managed database with forced RLS");
       }
+      await c.query(pairing);
       await c.query("commit");
     } catch (e) {
       await c.query("rollback");
@@ -94,6 +96,7 @@ async function open() {
     ).rows[0].t
   )
     await db.exec("begin;" + sql + "commit;");
+  await db.exec(pairing);
   return db;
 }
 export async function tx<T>(fn: (q: Query) => Promise<T>) {

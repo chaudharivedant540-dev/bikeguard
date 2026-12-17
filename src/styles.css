@@ -724,3 +724,87 @@ article p + .row {
     padding: 21px;
   }
 }
+.pairing {
+  width: min(100%, 480px);
+  gap: 17px;
+}
+.pairing h1 {
+  margin: 0 0 6px;
+}
+.pairing h2,
+.pairing code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pairing svg,
+.factory summary,
+summary {
+  color: var(--primary);
+}
+.pairing ol {
+  list-style: decimal;
+  padding-left: 24px;
+}
+.pairing li {
+  margin: 12px 0;
+}
+.pairing video {
+  max-width: 100%;
+  max-height: 45vh;
+  border-radius: 12px;
+  margin: auto;
+}
+summary {
+  cursor: pointer;
+  margin: 14px 0;
+}
+.factory {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+}
+.factory button {
+  margin-top: 14px;
+}
+#printlabel {
+  background: white;
+  color: #101728;
+  padding: 24px;
+  margin: 16px auto;
+  width: min(100%, 500px);
+  text-align: center;
+  border-radius: 12px;
+}
+#printlabel p {
+  color: #101728;
+  font-size: 14px;
+}
+.stickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0;
+  gap: 8px;
+  font-weight: bold;
+}
+.stickers img {
+  width: 100%;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printlabel,
+  #printlabel * {
+    visibility: visible;
+  }
+  #printlabel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 150mm;
+    margin: 0;
+  }
+  body {
+    background: white;
+  }
+}

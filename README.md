@@ -1,6 +1,8 @@
 # bikeguard
 
 BikeGuard is a self-hosted bicycle security console built with TanStack Start, React 19, TypeScript, PostgreSQL and Leaflet. The Arduino firmware targets ESP32 Dev Module. No Lovable account or API key is required.
+See the [QR setup guide](firmware/bikeguard_setup/README.md) for the universal ESP32 sketch, factory card and rider accounts. Older sketches use manual tokens.
+
 
 ## Deploy a private-owner test on Render
 
@@ -8,8 +10,8 @@ BikeGuard is a self-hosted bicycle security console built with TanStack Start, R
 
 1. Sign in to Render and give its GitHub integration access to this private repository. If the button cannot locate it, go to **New → Blueprint**, select this repository and choose the main branch.
 2. Review render.yaml and confirm both services are on the Free plan. The blueprint creates a Node service and a private PostgreSQL database in Oregon. Skip paid upgrades. Wait for the web service status to show Live.
-3. In the web service’s **Environment** tab, reveal the generated BG_OWNER_KEY privately. Use this as your owner key on the HTTPS site. Never share this key or paste it into the firmware. The key signs in to a single owner account and disables public registration and Google sign-in for this deployment. It avoids relying on outbound SMTP.
-4. Check /api/health for a successful response. Use Settings to pair the tracker and obtain a separate device token. Use the public HTTPS service URL in the firmware. Never use localhost on the board.
+3. In the web service’s **Environment** tab, reveal the generated BG_OWNER_KEY privately. Use this as your owner key on the HTTPS site. Never share this key or paste it into the firmware. The key signs in to a single owner account and disables open email registration and Google sign-in for this deployment. It avoids relying on outbound SMTP.
+4. Check /api/health for a successful response. Use Factory setup in Settings for QR pairing. Only legacy firmware requires a manually copied token. Use the public HTTPS service URL in the firmware. Never use localhost on the board.
 
 **Testing only.** The free database expires 30 days after creation. Save a backup before expiry. The free web service can sleep after inactivity. A cold start can take longer than the tracker’s HTTPS timeout. Review [Render free service limitations](https://render.com/docs/free). Avoid relying on this trial as your sole theft alert system.
 

@@ -1,3 +1,4 @@
+import Factory from "./Factory";
 import {
   createContext,
   lazy,
@@ -69,6 +70,8 @@ type Alert = {
   longitude: number | null;
 };
 type State = {
+  factory: boolean;
+  customer: boolean;
   bikes: BikeRow[];
   bike?: BikeRow;
   device?: Tracker;
@@ -219,8 +222,11 @@ const NoBike = () => (
   <article className="empty">
     <Bike size={46} />
     <h2>Connect your bicycle</h2>
-    <p>Add a bicycle and register its ESP32 tracker to begin monitoring.</p>
-    <Link className="btn primary" to="/app/settings">
+    <p>Scan the QR on your tracker’s pairing card to get started.</p>
+    <Link className="btn primary" to="/pair">
+      Add device
+    </Link>
+    <Link className="btn" to="/app/settings">
       Go to Settings
     </Link>
   </article>
@@ -776,7 +782,7 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 export function Settings() {
-  const { bike: b, device: d, run, refresh } = useBike(),
+  const { bike: b, device: d, run, refresh, factory, customer } = useBike(),
     [modal, show] = useState(""),
     [token, reveal] = useState("");
   const close = () => {
@@ -817,12 +823,25 @@ export function Settings() {
         <button onClick={logout}>Sign out</button>
       </div>
       <Panel
+        title="Pair a tracker"
+        action={
+          <Link className="btn primary" to="/pair">
+            Add device
+          </Link>
+        }
+      >
+        <p>Use the pairing QR on the card supplied with your bike tracker.</p>
+        {factory && <Factory />}
+      </Panel>
+      <Panel
         title="Bicycles"
         action={
-          <button className="primary" onClick={() => show("Add bicycle")}>
-            <Plus size={16} />
-            Add bicycle
-          </button>
+          !customer && (
+            <button onClick={() => show("Add bicycle")}>
+              <Plus size={16} />
+              Add bicycle
+            </button>
+          )
         }
       >
         {b ? (
@@ -838,7 +857,7 @@ export function Settings() {
                 onClick={() => {
                   if (
                     confirm(
-                      "Delete this bicycle and its device, telemetry, events and commands permanently?",
+                      "Delete this bicycle and its device, telemetry, events and commands permanently? A used pairing card cannot be reused. A paired tracker would need factory reprovisioning.",
                     )
                   )
                     run("delete");
@@ -849,7 +868,7 @@ export function Settings() {
             </div>
           </>
         ) : (
-          <p>Add your first bicycle to pair a tracker.</p>
+          <p>No bicycle paired yet.</p>
         )}
       </Panel>
       {b && (
@@ -859,14 +878,32 @@ export function Settings() {
               <code>
                 {d.id} · {d.revoked_at ? "Revoked" : "Active"}
               </code>
-              <div className="actions">
-                <button onClick={() => change(false)}>
-                  {d.revoked_at ? "Generate token" : "Rotate token"}
-                </button>
-                <button disabled={!!d.revoked_at} onClick={() => change(true)}>
-                  Revoke token
-                </button>
-              </div>
+              {d.id.startsWith("BG2-") ? (
+                <>
+                  <p>
+                    To change Wi-Fi, hold the button for six seconds while
+                    powering on. Scan QR 2 to join BikeGuard-{d.id.slice(-6)}{" "}
+                    and open http://192.168.4.1. Your pairing stays active.
+                  </p>
+                  <p>
+                    {d.last_seen
+                      ? "Last report " + stamp(d.last_seen)
+                      : "Waiting for first sync"}
+                  </p>
+                </>
+              ) : (
+                <div className="actions">
+                  <button onClick={() => change(false)}>
+                    {d.revoked_at ? "Generate token" : "Rotate token"}
+                  </button>
+                  <button
+                    disabled={!!d.revoked_at}
+                    onClick={() => change(true)}
+                  >
+                    Revoke token
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <form
@@ -893,26 +930,28 @@ export function Settings() {
           )}
         </Panel>
       )}
-      <Panel title="ESP32 firmware">
-        <p>
-          Install Adafruit MPU6050, Adafruit Unified Sensor, TinyGPSPlus and
-          ArduinoJson v7. Select ESP32 Dev Module in Arduino IDE.
-        </p>
-        <p>
-          MPU6050 SDA/SCL → 21/22 · SW-420 DO → 27 · NEO-M8N TX/RX → 16/17 at
-          9600 baud · Arm button → 14 · NC tamper → 26 · LED → 2 · Battery
-          divider (2 × 100 kΩ) → 34.
-        </p>
-        <div className="row">
-          <code>secrets.h</code>
-          <CopyButton value={snippet} />
-        </div>
-        <pre>{snippet}</pre>
-        <p>
-          Fill in Wi-Fi and the one-time token. Use an HTTPS address reachable
-          from your ESP32.
-        </p>
-      </Panel>
+      {!customer && !d?.id.startsWith("BG2-") && (
+        <Panel title="Legacy ESP32 firmware">
+          <p>
+            Install Adafruit MPU6050, Adafruit Unified Sensor, TinyGPSPlus and
+            ArduinoJson v7. Select ESP32 Dev Module in Arduino IDE.
+          </p>
+          <p>
+            MPU6050 SDA/SCL → 21/22 · SW-420 DO → 27 · NEO-M8N TX/RX → 16/17 at
+            9600 baud · Arm button → 14 · NC tamper → 26 · LED → 2 · Battery
+            divider (2 × 100 kΩ) → 34.
+          </p>
+          <div className="row">
+            <code>secrets.h</code>
+            <CopyButton value={snippet} />
+          </div>
+          <pre>{snippet}</pre>
+          <p>
+            Fill in Wi-Fi and the one-time token. Use an HTTPS address reachable
+            from your ESP32.
+          </p>
+        </Panel>
+      )}
       {modal && (
         <Modal title={modal} close={close}>
           <form

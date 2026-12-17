@@ -7,7 +7,8 @@ export const Route = createFileRoute("/auth")({
   head: head("Sign in", "Sign in or create a BikeGuard owner account."),
 });
 function Auth() {
-  const [signup, mode] = useState(false),
+  const [rider, asRider] = useState(false),
+    [signup, mode] = useState(false),
     [busy, wait] = useState(false),
     [ownerOnly, setOwnerOnly] = useState<boolean | null>(null),
     [google, enable] = useState(false);
@@ -41,12 +42,13 @@ function Auth() {
         ) : (
           <>
             <form
+              key={String(rider)}
               onSubmit={async (e) => {
                 e.preventDefault();
                 wait(true);
                 try {
                   await request(
-                    signup ? "signup" : "login",
+                    rider ? "rider-login" : signup ? "signup" : "login",
                     Object.fromEntries(new FormData(e.currentTarget)),
                   );
                   if (signup) {
@@ -60,7 +62,12 @@ function Auth() {
                 }
               }}
             >
-              {ownerOnly ? (
+              {rider ? (
+                <label>
+                  Username
+                  <input name="username" required autoComplete="username" />
+                </label>
+              ) : ownerOnly ? (
                 <p>
                   Use the BG_OWNER_KEY from your Render service’s Environment
                   tab.
@@ -77,7 +84,7 @@ function Auth() {
                 </label>
               )}
               <label>
-                {ownerOnly ? "Owner key" : "Password"}
+                {ownerOnly && !rider ? "Owner key" : "Password"}
                 <input
                   type="password"
                   required
@@ -90,7 +97,23 @@ function Auth() {
                 {signup ? "Sign up" : "Sign in"}
               </button>
             </form>
-            {!ownerOnly && (
+            <a className="btn" href="/pair">
+              Add device · Scan QR
+            </a>
+            <button
+              className="plain"
+              onClick={() => {
+                mode(false);
+                asRider(!rider);
+              }}
+            >
+              {rider
+                ? ownerOnly
+                  ? "Owner sign-in"
+                  : "Email sign-in"
+                : "Rider sign-in"}
+            </button>
+            {!rider && !ownerOnly && (
               <>
                 <button
                   onClick={() =>

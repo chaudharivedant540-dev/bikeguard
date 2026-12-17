@@ -1,7 +1,10 @@
 import { tx, hash, owner, scope, secret, type Query } from "./db.server";
+import { isFactory } from "./pair.server";
 import { hardware } from "./schema";
 import { z } from "zod";
 async function rotate(q: Query, id: string, revoke: boolean) {
+  if (id.startsWith("BG2-"))
+    throw Error("Factory credentials are device-managed");
   if (!(await q("select id from devices where id=$1", [id])).length)
     throw Error("Device unavailable");
   await q("reset role");
@@ -28,6 +31,17 @@ export async function consoleAPI(r: Request, session: string) {
     const user = await owner(q, session);
     if (!user)
       return Response.json({ error: "Sign in required" }, { status: 401 });
+    const factory = await isFactory(q, user);
+    const customer = !!(
+      await q("select 1 from accounts where id=$1 and email like 'rider:%'", [
+        user,
+      ])
+    ).length;
+    if (customer && ["add", "register"].includes(p.action))
+      return Response.json(
+        { error: "Use Add device to pair a tracker." },
+        { status: 403 },
+      );
     await scope(q, user);
     switch (p.action) {
       case "state": {
@@ -60,6 +74,8 @@ export async function consoleAPI(r: Request, session: string) {
         );
         return Response.json({
           bikes,
+          factory,
+          customer,
           bike,
           device: d,
           gps,
@@ -98,6 +114,8 @@ export async function consoleAPI(r: Request, session: string) {
         await q("delete from bicycles where id=$1", [z.uuid().parse(id)]);
         break;
       case "register":
+        if (String(p.deviceId).startsWith("BG2-"))
+          throw Error("Use the pairing code");
         await q("insert into devices(id,bicycle_id) values($1,$2)", [
           hardware.parse(p.deviceId),
           z.uuid().parse(id),
